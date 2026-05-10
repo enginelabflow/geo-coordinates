@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coordinate Finder</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQCu8chBluaO5B7LR85a5s6A/ojR1rg=" crossorigin="">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8f7;
+      --panel: #ffffff;
+      --text: #1d2522;
+      --muted: #66736d;
+      --border: #d9e1dd;
+      --primary: #176b5b;
+      --primary-dark: #0f5145;
+      --accent: #e7f4ef;
+      --warning: #9a5b00;
+      --warning-bg: #fff6e5;
+      --shadow: 0 18px 45px rgba(22, 42, 35, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+
+    main {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+    }
+
+    .map-area {
+      position: relative;
+      min-height: 100vh;
+      background: #dce9e6;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+      background: #dce9e6;
+    }
+
+    .map-title {
+      position: absolute;
+      z-index: 500;
+      top: 18px;
+      left: 18px;
+      width: min(430px, calc(100% - 36px));
+      padding: 16px 18px;
+      border: 1px solid rgba(217, 225, 221, 0.9);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.65rem, 3vw, 2.5rem);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .details-panel {
+      min-height: 100vh;
+      padding: 22px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      box-shadow: -18px 0 45px rgba(22, 42, 35, 0.08);
+    }
+
+    .panel-card {
+      width: 100%;
+      margin-bottom: 18px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .panel-card h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      letter-spacing: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-weight: 700;
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid #bfcac5;
+      border-radius: 6px;
+      color: var(--text);
+      background: #fff;
+      font: inherit;
+    }
+
+    input:focus {
+      outline: 3px solid rgba(23, 107, 91, 0.22);
+      border-color: var(--primary);
+    }
+
+    button,
+    a.button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 6px;
+      color: #fff;
+      background: var(--primary);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    button:hover,
+    a.button:hover {
+      background: var(--primary-dark);
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    button.secondary {
+      color: var(--primary-dark);
+      background: var(--accent);
+      border: 1px solid #cce8dd;
+    }
+
+    button.secondary:hover {
+      background: #d7eee6;
+    }
+
+    .status {
+      display: none;
+      margin: 14px 0 0;
+      padding: 11px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .status.is-visible {
+      display: block;
+    }
+
+    .status.is-info {
+      color: var(--primary-dark);
+      background: var(--accent);
+      border: 1px solid #cce8dd;
+    }
+
+    .status.is-warning {
+      color: var(--warning);
+      background: var(--warning-bg);
+      border: 1px solid #f5d28e;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .field {
+      padding: 14px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .field:first-of-type {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .value {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 1rem;
+    }
+
+    .coordinate-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .coordinate-box {
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fbfcfb;
+    }
+
+    .coordinate-box strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 1.05rem;
+      overflow-wrap: anywhere;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .leaflet-container {
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .leaflet-container {
+      overflow: hidden;
+      position: relative;
+      outline: 0;
+    }
+
+    .leaflet-pane,
+    .leaflet-tile,
+    .leaflet-marker-icon,
+    .leaflet-marker-shadow,
+    .leaflet-popup,
+    .leaflet-tile-container,
+    .leaflet-pane > svg,
+    .leaflet-pane > canvas,
+    .leaflet-zoom-box,
+    .leaflet-image-layer,
+    .leaflet-layer {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+    .leaflet-container img.leaflet-tile,
+    .leaflet-container .leaflet-marker-icon,
+    .leaflet-container .leaflet-marker-shadow {
+      max-width: none;
+      max-height: none;
+    }
+
+    .leaflet-tile {
+      border: 0;
+      user-select: none;
+    }
+
+    .leaflet-control {
+      position: relative;
+      z-index: 800;
+      pointer-events: auto;
+    }
+
+    .leaflet-top,
+    .leaflet-bottom {
+      position: absolute;
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    .leaflet-top {
+      top: 0;
+    }
+
+    .leaflet-right {
+      right: 0;
+    }
+
+    .leaflet-bottom {
+      bottom: 0;
+    }
+
+    .leaflet-left {
+      left: 0;
+    }
+
+    .leaflet-top .leaflet-control {
+      margin-top: 10px;
+    }
+
+    .leaflet-left .leaflet-control {
+      margin-left: 10px;
+    }
+
+    .leaflet-right .leaflet-control {
+      margin-right: 10px;
+    }
+
+    .leaflet-bottom .leaflet-control {
+      margin-bottom: 10px;
+    }
+
+    .leaflet-control-zoom a {
+      display: block;
+      width: 30px;
+      height: 30px;
+      color: #111;
+      background: #fff;
+      border-bottom: 1px solid #ccc;
+      line-height: 30px;
+      text-align: center;
+      text-decoration: none;
+      font: bold 18px/30px Arial, Helvetica, sans-serif;
+    }
+
+    .leaflet-control-attribution {
+      padding: 0 5px;
+      background: rgba(255, 255, 255, 0.8);
+      font-size: 11px;
+    }
+
+    .leaflet-popup {
+      margin-bottom: 20px;
+    }
+
+    .leaflet-popup-content-wrapper {
+      padding: 1px;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .leaflet-popup-content {
+      margin: 13px 19px;
+      line-height: 1.4;
+      font-size: 13px;
+    }
+
+    .leaflet-popup-tip-container {
+      width: 40px;
+      height: 20px;
+      position: absolute;
+      left: 50%;
+      margin-left: -20px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .leaflet-popup-tip {
+      width: 17px;
+      height: 17px;
+      padding: 1px;
+      margin: -10px auto 0;
+      background: #fff;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+      transform: rotate(45deg);
+    }
+
+    .leaflet-popup-close-button {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 24px;
+      height: 24px;
+      color: #757575;
+      background: transparent;
+      border: 0;
+      font: 16px/24px Tahoma, Verdana, sans-serif;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .map-area,
+      #map {
+        min-height: 62vh;
+      }
+
+      .details-panel {
+        min-height: auto;
+        padding: 16px;
+        border-left: 0;
+        border-top: 1px solid var(--border);
+        box-shadow: none;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .map-title {
+        top: 12px;
+        left: 12px;
+        width: calc(100% - 24px);
+        padding: 14px;
+      }
+
+      .search-row,
+      .coordinate-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="map-area" aria-label="World map">
+      <div class="map-title">
+        <h1>Coordinate Finder</h1>
+        <p class="subtitle">Click the map or search an address or place name to place a marker and inspect its coordinates.</p>
+      </div>
+      <div id="map"></div>
+    </section>
+
+    <aside class="details-panel" aria-live="polite">
+      <section class="panel-card" aria-labelledby="search-title">
+        <h2 id="search-title">Find Address</h2>
+        <form id="addressForm">
+          <label for="addressInput">Address or place</label>
+          <div class="search-row">
+            <input id="addressInput" name="addressInput" type="text" value="Sydney NSW, Australia" autocomplete="street-address">
+            <button id="searchButton" type="submit">Search</button>
+          </div>
+        </form>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <section class="panel-card">
+        <h2>Selected Location</h2>
+        <div id="result">
+          <p class="empty-state">Search for a place, or click a point on the map to get started.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    L.Icon.Default.mergeOptions({
+      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png"
+    });
+
+    const defaultLocation = {
+      address: "Sydney NSW, Australia",
+      lat: -33.8688,
+      lon: 151.2093
+    };
+
+    const map = L.map("map", {
+      center: [defaultLocation.lat, defaultLocation.lon],
+      zoom: 5,
+      minZoom: 2,
+      worldCopyJump: true,
+      zoomControl: true
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      minZoom: 2,
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    const form = document.querySelector("#addressForm");
+    const addressInput = document.querySelector("#addressInput");
+    const searchButton = document.querySelector("#searchButton");
+    const status = document.querySelector("#status");
+    const result = document.querySelector("#result");
+    let selectedMarker = null;
+    let hasClearedDefaultAddress = false;
+
+    addressInput.addEventListener("beforeinput", function () {
+      if (!hasClearedDefaultAddress && addressInput.value === defaultLocation.address) {
+        addressInput.value = "";
+        hasClearedDefaultAddress = true;
+      }
+    });
+
+    addressInput.addEventListener("paste", function () {
+      if (!hasClearedDefaultAddress && addressInput.value === defaultLocation.address) {
+        addressInput.value = "";
+        hasClearedDefaultAddress = true;
+      }
+    });
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const query = addressInput.value.trim();
+
+      if (!query) {
+        showStatus("Please enter an address or place.", "warning");
+        return;
+      }
+
+      setSearching(true);
+      showStatus("Searching for the address...", "info");
+
+      try {
+        const location = await searchAddress(query);
+
+        if (!location) {
+          showStatus("No address or place was found. Try adding a city, region, or country.", "warning");
+          return;
+        }
+
+        const lat = Number(location.lat);
+        const lon = Number(location.lon);
+
+        selectLocation(lat, lon, location.display_name || query, true);
+        hideStatus();
+      } catch (error) {
+        showStatus("Address search failed. Please check your connection and try again.", "warning");
+      } finally {
+        setSearching(false);
+      }
+    });
+
+    map.on("click", async function (event) {
+      const lat = event.latlng.lat;
+      const lon = event.latlng.lng;
+
+      selectLocation(lat, lon, "Resolving address...", false);
+      showStatus("Looking up the address...", "info");
+
+      try {
+        const location = await reverseGeocode(lat, lon);
+        const address = location.display_name || "No street address found for this point.";
+        selectLocation(lat, lon, address, false);
+        hideStatus();
+      } catch (error) {
+        showStatus("Address lookup failed. The coordinates are still shown below.", "warning");
+      }
+    });
+
+    async function searchAddress(query) {
+      const queryVariants = createSearchQueries(query);
+
+      for (const searchQuery of queryVariants) {
+        const results = await searchNominatim(searchQuery);
+        const match = results[0];
+
+        if (match) {
+          return match;
+        }
+      }
+
+      return null;
+    }
+
+    function createSearchQueries(query) {
+      const normalizedQuery = query.replace(/\s+/g, " ").trim();
+      const variants = [
+        normalizedQuery
+      ];
+
+      return [...new Set(variants)];
+    }
+
+    async function searchNominatim(query) {
+      const apiUrl = "https://nominatim.openstreetmap.org/search?format=jsonv2"
+        + "&limit=5&addressdetails=1&namedetails=1&q="
+        + encodeURIComponent(query);
+      return fetchJson(apiUrl);
+    }
+
+    async function reverseGeocode(lat, lon) {
+      const apiUrl = "https://nominatim.openstreetmap.org/reverse?format=jsonv2"
+        + "&lat=" + encodeURIComponent(lat)
+        + "&lon=" + encodeURIComponent(lon)
+        + "&zoom=18&addressdetails=1";
+      return fetchJson(apiUrl);
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url, {
+        headers: {
+          "Accept": "application/json"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("Location request failed");
+      }
+
+      return response.json();
+    }
+
+    function selectLocation(lat, lon, address, shouldZoom) {
+      const position = [lat, lon];
+
+      if (selectedMarker) {
+        selectedMarker.setLatLng(position);
+      } else {
+        selectedMarker = L.marker(position).addTo(map);
+      }
+
+      selectedMarker.bindPopup(escapeHtml(address)).openPopup();
+
+      if (shouldZoom) {
+        map.setView(position, 15);
+      }
+
+      renderLocation(lat, lon, address);
+    }
+
+    function renderLocation(lat, lon, address) {
+      result.innerHTML = `
+        <div class="field">
+          <span class="label">Address</span>
+          <p class="value">${escapeHtml(address)}</p>
+        </div>
+        <div class="field">
+          <span class="label">Coordinates</span>
+          <div class="coordinate-grid">
+            <div class="coordinate-box">
+              <span class="label">Latitude</span>
+              <strong>${Number(lat).toFixed(6)}</strong>
+            </div>
+            <div class="coordinate-box">
+              <span class="label">Longitude</span>
+              <strong>${Number(lon).toFixed(6)}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="secondary" type="button" id="copyButton">Copy coordinates</button>
+          <a class="button" href="${createOpenStreetMapLink(lat, lon)}" target="_blank" rel="noopener">Open in OpenStreetMap</a>
+        </div>
+      `;
+
+      document.querySelector("#copyButton").addEventListener("click", function () {
+        copyCoordinates(lat, lon);
+      });
+    }
+
+    async function copyCoordinates(lat, lon) {
+      const text = `${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}`;
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showStatus("Coordinates copied.", "info");
+      } catch (error) {
+        showStatus(text, "info");
+      }
+    }
+
+    function createOpenStreetMapLink(lat, lon) {
+      return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
+    }
+
+    function setSearching(isSearching) {
+      searchButton.disabled = isSearching;
+      searchButton.textContent = isSearching ? "Searching..." : "Search";
+    }
+
+    function showStatus(text, type) {
+      status.textContent = text;
+      status.className = `status is-visible is-${type}`;
+    }
+
+    function hideStatus() {
+      status.textContent = "";
+      status.className = "status";
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        map.invalidateSize();
+        selectLocation(defaultLocation.lat, defaultLocation.lon, defaultLocation.address, true);
+      }, 0);
+    });
+  </script>
+</body>
+</html>
